@@ -4,6 +4,9 @@
 //   PORT             puerto (Render lo asigna)
 //   ALLOWED_ORIGINS  lista separada por comas de orígenes permitidos (opcional; vacío = cualquiera)
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { PROTOCOL_VERSION, LIMITS, genRoomCode, sanitizeName, PHASES } from '../shared/protocol.js';
 import { Room, makeId } from './game.js';
@@ -40,10 +43,42 @@ function createRoom() {
   return room;
 }
 
-// ------------------------------------------------------------------ HTTP (salud + info)
+// ------------------------------------------------------------------ HTTP (juego + salud)
+// Si existe la carpeta dist/ (build del cliente), el propio servidor sirve el juego:
+// https://<servicio>.onrender.com abre el juego y se conecta por wss:// al mismo host.
+const DIST_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const HAS_CLIENT = fs.existsSync(path.join(DIST_DIR, 'index.html'));
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.webp': 'image/webp',
+};
+
+function serveStatic(pathname, res, headOnly = false) {
+  if (!HAS_CLIENT) return false;
+  let rel = decodeURIComponent(pathname);
+  if (rel === '/' || rel === '') rel = '/index.html';
+  const file = path.resolve(DIST_DIR, '.' + rel);
+  if (!file.startsWith(DIST_DIR + path.sep)) return false;
+  let st;
+  try { st = fs.statSync(file); } catch { return false; }
+  if (!st.isFile()) return false;
+  const ext = path.extname(file).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Content-Length': st.size,
+    // los ficheros con hash de Vite se pueden cachear; index.html no
+    'Cache-Control': rel.startsWith('/assets/') && /-[A-Za-z0-9_-]{8}\./.test(rel) ? 'public, max-age=31536000, immutable' : 'no-cache',
+  });
+  if (headOnly) res.end();
+  else fs.createReadStream(file).pipe(res);
+  return true;
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url || '/', 'http://localhost');
   res.setHeader('Access-Control-Allow-Origin', '*');
+  if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname !== '/health' && serveStatic(url.pathname, res, req.method === 'HEAD')) return;
   res.setHeader('Cache-Control', 'no-store');
   if (url.pathname === '/health' || url.pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });

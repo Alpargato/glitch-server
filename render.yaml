@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: glitch-server
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: .
+    buildCommand: cd server && npm install
+    startCommand: node server/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: ALLOWED_ORIGINS
+        value: ""

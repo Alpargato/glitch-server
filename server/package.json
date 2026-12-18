@@ -1,0 +1,17 @@
+{
+  "name": "glitchc2-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor de partidas de Glitch a Bordo: Protocolo C2",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.23.3"
+  }
+}

@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "description": "Glitch a Bordo: Protocolo C2 - juego multijugador didáctico para Confección de páginas web (CP2)",
+  "description": "Glitch a Bordo: Protocolo C2 - juego multijugador para el Certificado de Profesionalidad de Confección y publicación de páginas web",
   "packageManager": "npm@10.9.9",
   "engines": {
     "node": ">=20"
@@ -13,8 +13,6 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
-    "test:server": "node --test server/test/game.test.js",
-    "test:smoke": "python3 tools/smoke.py",
     "start": "node server/server.js",
     "postinstall": "cd server && npm install --omit=dev --no-audit --no-fund"
   },

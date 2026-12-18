@@ -1,6 +1,3 @@
-# Blueprint de Render (plan gratuito, 0 €) para el servidor de partidas.
-# Render lee este archivo cuando conectas el repositorio con "New > Blueprint".
-# Guía paso a paso: DESPLIEGUE-SERVIDOR.md
 services:
   - type: web
     name: glitch-server
@@ -15,7 +12,5 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22
-      # Opcional: limita qué webs pueden conectarse (vacío = cualquiera).
-      # Ejemplo: https://tu-juego.manus.space
       - key: ALLOWED_ORIGINS
         value: ""

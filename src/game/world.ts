@@ -1,7 +1,7 @@
 // Escena Phaser: dibuja la estación, mueve al jugador, interpola a los demás, calcula la visión y las acciones.
 import Phaser from 'phaser';
 import * as M from '../../shared/map.js';
-import { ASSET, DIR, HATS, HERO_FEET_Y, HERO_FRAME_H, HERO_FRAME_W, HERO_SCALE, dirFromVector, headBox, heroFrame } from './art/heroes';
+import { ASSET, DIR, HATS, HERO_STYLES, HERO_FEET_Y, HERO_FRAME_H, HERO_FRAME_W, HERO_SCALE, dirFromVector, headBox, heroFrame } from './art/heroes';
 import { moveVector } from './input';
 import { ROOM_META } from '../content/labels';
 import type { RoomState, PlayerInfo, BodyInfo, Profile, Role, MyTask } from '../types';
@@ -95,7 +95,7 @@ class PlayerView {
   tx: number;
   ty: number;
   facing = 0;
-  dir: number = DIR.FRONT;
+  dir: number = DIR.DOWN;
   anim = 'idle';
   alive = true;
   ghost = false;
@@ -110,6 +110,9 @@ class PlayerView {
   tag: Phaser.GameObjects.Text;
   isSelf: boolean;
   private walkT = 0;
+  private taskT = 0;
+  private glyphT = 0;
+  private glyphN = 0;
   private lastX = 0;
   private lastY = 0;
   private movingRemote = 0;
@@ -214,7 +217,6 @@ class PlayerView {
     }
     if (this.anim === 'task') this.dir = DIR.ACTION;
     let dir = this.dir;
-    if (!walking && dir === DIR.DOWN) dir = DIR.FRONT;
     this.container.setPosition(this.x, this.y);
     this.container.setDepth(Math.floor(this.y));
     this.container.setAlpha(this.connected ? 1 : 0.45);
@@ -232,16 +234,18 @@ class PlayerView {
       this.body.setAlpha(1);
       this.sprite.clearTint();
       this.shadow.setVisible(true);
-      if (walking) {
-        this.walkT += dt * 11;
-        const b = Math.abs(Math.sin(this.walkT));
-        this.body.setY(-b * 6);
-        this.body.setRotation(Math.sin(this.walkT) * 0.07);
-        this.body.setScale(1 + b * 0.02, 1 - b * 0.03);
-        this.shadow.setScale(1 - b * 0.15, 1);
+      const st = HERO_STYLES[this.colorIdx] || HERO_STYLES[0];
+      this.sprite.setX(0);
+      if (this.anim === 'task') {
+        this.walkT = 0;
+        this.animTask(dt, time, st);
+      } else if (walking) {
+        this.taskT = 0;
+        this.animWalk(dt, time, st);
       } else {
         this.walkT = 0;
-        const br = Math.sin(time / 520 + this.id.length) * 0.012;
+        this.taskT = 0;
+        const br = Math.sin(time / 520 + this.colorIdx * 1.7) * 0.012;
         this.body.setY(0);
         this.body.setRotation(0);
         this.body.setScale(1 - br * 0.5, 1 + br);
@@ -251,6 +255,72 @@ class PlayerView {
     this.tag.setText(teammate ? 'GLITCH' : '').setVisible(teammate);
     this.tag.setPosition(0, this.ghost ? PLAYER_TAG_Y - 10 : PLAYER_TAG_Y);
     this.label.setPosition(0, this.ghost ? PLAYER_LABEL_Y - 10 : PLAYER_LABEL_Y);
+  }
+
+  /** Paso propio de cada héroe. */
+  private animWalk(dt: number, time: number, st: (typeof HERO_STYLES)[number]) {
+    const w = st.walk;
+    this.walkT += dt * w.f;
+    const ph = this.walkT;
+    const side = this.dir === DIR.LEFT || this.dir === DIR.UP_LEFT ? -1 : this.dir === DIR.RIGHT || this.dir === DIR.UP_RIGHT ? 1 : 0;
+    let b = Math.abs(Math.sin(ph));
+    let rot = Math.sin(ph) * w.sway;
+    let y = -b * w.bob;
+    let sx = 1 + b * w.sq * 0.6;
+    let sy = 1 - b * w.sq;
+    switch (w.gait) {
+      case 'skip': y = -Math.pow(b, 0.6) * w.bob; break; // saltito largo arriba
+      case 'stomp': { const c = Math.pow(1 - b, 6); sx = 1 + c * w.sq; sy = 1 - c * w.sq; y = -b * w.bob; break; } // aterriza aplastado
+      case 'shuffle': y = -b * w.bob; rot += Math.sin(ph * 2) * 0.02; break;
+      case 'float': y = -6 - Math.sin(time / 260) * w.bob - b * 2; rot = Math.sin(time / 420) * w.sway; sx = 1; sy = 1; break;
+      case 'hop': { const hb = Math.max(0, Math.sin(ph)); y = -hb * w.bob; const land = hb < 0.15 ? (0.15 - hb) / 0.15 : 0; sx = 1 + land * w.sq; sy = 1 - land * w.sq; rot = 0; break; }
+      case 'twirl': rot = Math.sin(ph * 0.5) * w.sway; break;
+      case 'glide': y = -2 - Math.sin(ph * 0.5) * w.bob; sx = 1; sy = 1; break;
+      case 'glitch':
+        if (Math.sin(time / 70 + this.colorIdx) > 0.93) { this.sprite.setX((Math.random() - 0.5) * 8); this.sprite.setTint(0xff9aa8); }
+        else this.sprite.clearTint();
+        break;
+      case 'spring': { const sp = Math.sin(ph); y = -Math.max(0, sp) * w.bob; sy = 1 + sp * w.sq * 0.6; sx = 1 - sp * w.sq * 0.4; break; }
+      default: break;
+    }
+    rot += side * w.lean;
+    this.body.setY(y);
+    this.body.setRotation(rot);
+    this.body.setScale(sx, sy);
+    this.shadow.setScale(1 - Math.min(0.4, -y / 40), 1);
+  }
+
+  /** Animación propia al resolver una tarea (pose de acción + movimiento + símbolos que salen). */
+  private animTask(dt: number, time: number, st: (typeof HERO_STYLES)[number]) {
+    this.taskT += dt;
+    const t = this.taskT;
+    let y = -4, rot = 0, sx = 1, sy = 1;
+    switch (st.task.fx) {
+      case 'hammer': { const h = Math.pow(Math.max(0, Math.sin(t * 9)), 4); rot = -h * 0.12; sy = 1 - h * 0.04; break; }
+      case 'paint': rot = Math.sin(t * 2.6) * 0.12; y = -4 - Math.abs(Math.sin(t * 2.6)) * 3; break;
+      case 'tap': y = -4 - Math.abs(Math.sin(t * 22)) * 2; rot = Math.sin(t * 11) * 0.015; break;
+      case 'float': y = -12 - Math.sin(t * 2) * 7; rot = Math.sin(t * 1.3) * 0.06; break;
+      case 'scan': { const p = 1 + Math.sin(t * 4) * 0.03; sx = p; sy = p; rot = Math.sin(t * 1.5) * 0.05; break; }
+      case 'hunt': { const hp = Math.max(0, Math.sin(t * 6)); y = -4 - hp * 9; sx = 1 + (1 - hp) * 0.03; break; }
+      case 'pixel': rot = Math.sin(t * 7) * 0.06; y = -4 - Math.abs(Math.sin(t * 7)) * 4; break;
+      case 'sketch': rot = Math.sin(t * 1.2) * 0.04; y = -4 - Math.sin(t * 1.2) * 2; this.sprite.setX(Math.sin(t * 2.4) * 3); break;
+      case 'glitch':
+        if (Math.sin(t * 13) > 0.7) { this.sprite.setX((Math.random() - 0.5) * 10); this.sprite.setTint(Math.random() < 0.5 ? 0xff7a8a : 0x9af7ff); }
+        else this.sprite.clearTint();
+        break;
+      case 'plug': { const pl = Math.max(0, Math.sin(t * 3)); sy = 1 + pl * 0.05; sx = 1 - pl * 0.03; if (pl > 0.97) this.sprite.setTint(0xbff6ff); else this.sprite.clearTint(); break; }
+      default: break;
+    }
+    this.body.setY(y);
+    this.body.setRotation(rot);
+    this.body.setScale(sx, sy);
+    this.shadow.setScale(1, 1);
+    this.glyphT += dt;
+    if (this.glyphT >= st.task.every) {
+      this.glyphT = 0;
+      const g = st.task.glyphs[this.glyphN++ % st.task.glyphs.length];
+      this.scene.emitGlyph(this.x + (Math.random() - 0.5) * 50, this.y - 105, g, colorHex(this.colorIdx), this.container.depth + 1);
+    }
   }
 
   destroy() { this.container.destroy(); }
@@ -279,13 +349,14 @@ class MainScene extends Phaser.Scene {
   selfY = (M.EMERGENCY.y as number) + 200;
   velX = 0;
   velY = 0;
-  selfDir: number = DIR.FRONT;
+  selfDir: number = DIR.DOWN;
   ventG!: Phaser.GameObjects.Graphics;
   stars!: Phaser.GameObjects.TileSprite;
   holdStart = 0;
   holdKind: 'lights' | 'reactor' | null = null;
   lastSend = 0;
   lastMoving = false;
+  lastTasking = false;
   actionsJson = '';
   lastActionsAt = 0;
   lastActions: ActionState = emptyActions();
@@ -579,6 +650,14 @@ class MainScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: y - 70, alpha: 0, duration: 1100, ease: 'Cubic.out', onComplete: () => t.destroy() });
   }
 
+  /** Símbolo pequeño que sale de un héroe mientras hace su tarea. */
+  emitGlyph(x: number, y: number, str: string, color: string, depth: number) {
+    const t = this.add.text(x, y, str, {
+      fontFamily: 'Orbitron, sans-serif', fontSize: '17px', fontStyle: 'bold', color, stroke: '#05060f', strokeThickness: 5,
+    }).setOrigin(0.5).setDepth(depth).setAlpha(0).setScale(0.6);
+    this.tweens.add({ targets: t, y: y - 60, alpha: { from: 1, to: 0 }, scale: 1, angle: (Math.random() - 0.5) * 30, duration: 1300, ease: 'Sine.out', onComplete: () => t.destroy() });
+  }
+
   meetingFx() {
     this.cameras.main.flash(260, 255, 255, 255, false, undefined, 0.3);
     this.cameras.main.shake(320, 0.01);
@@ -646,7 +725,8 @@ class MainScene extends Phaser.Scene {
     if (wantDir !== null && canMove) this.selfDir = wantDir;
     v.facing = this.selfDir;
     v.setTarget(this.selfX, this.selfY, this.selfDir, moving ? 'walk' : 'idle', true);
-    v.anim = world.ghost ? 'ghost' : moving ? 'walk' : 'idle';
+    const tasking = world.tasking && !moving && !world.ghost && canMove;
+    v.anim = world.ghost ? 'ghost' : moving ? 'walk' : tasking ? 'task' : 'idle';
     if (moving && world.hold) world.endHold();
     if (moving) {
       const now = performance.now();
@@ -654,10 +734,11 @@ class MainScene extends Phaser.Scene {
         this.lastSend = now;
         world.handlers.onMove(this.selfX, this.selfY, this.velX, this.velY, this.selfDir, world.ghost ? 'ghost' : 'walk');
       }
-    } else if (this.lastMoving) {
-      world.handlers.onMove(this.selfX, this.selfY, 0, 0, this.selfDir, world.ghost ? 'ghost' : 'idle');
+    } else if (this.lastMoving || tasking !== this.lastTasking) {
+      world.handlers.onMove(this.selfX, this.selfY, 0, 0, this.selfDir, world.ghost ? 'ghost' : tasking ? 'task' : 'idle');
     }
     this.lastMoving = moving;
+    this.lastTasking = tasking;
   }
 
   private updateViews(dt: number, time: number) {
@@ -929,6 +1010,7 @@ export class World {
   teammates = new Set<string>();
   ghost = false;
   frozen = true;
+  tasking = false;
   closedDoorIds: string[] = [];
   thumbnail = '';
   hold: { kind: 'lights' | 'reactor'; console?: 'A' | 'B'; start: number } | null = null;
@@ -990,6 +1072,8 @@ export class World {
   }
 
   setFrozen(f: boolean) { this.frozen = f; }
+  /** El jugador tiene abierta la ventana de una tarea (se ve su animación de tarea). */
+  setTasking(f: boolean) { this.tasking = f; }
 
   /** Pausa/reanuda el bucle de dibujo de Phaser (p. ej. mientras se está en el lobby). */
   setActive(on: boolean) {

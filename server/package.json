@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Servidor de partidas de Glitch a Bordo: Protocolo C2",
+  "description": "Servidor de partidas de Glitch - CP2",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

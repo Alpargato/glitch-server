@@ -60,10 +60,47 @@ export function headBox(dir: number): { cx: number; top: number; w: number } {
  * front: solo se ve de frente o de lado (p. ej. el post-it pegado en el visor).
  */
 export const HATS = [
-  { dx: 0.02, w: 0.96, k: 0.2, front: false },
-  { dx: 0.04, w: 0.95, k: 0.2, front: false },
+  { dx: 0.02, w: 0.96, k: 0.31, front: false },
+  { dx: 0.04, w: 0.95, k: 0.28, front: false },
   { dx: 0.17, w: 0.64, k: 0.14, front: false },
-  { dx: 0.13, w: 0.84, k: 0.1, front: false },
-  { dx: 0.01, w: 0.98, k: 0.42, front: false },
+  { dx: 0.13, w: 0.84, k: 0.14, front: false },
+  { dx: -0.02, w: 1.04, k: 0.31, front: false },
   { dx: 0.46, w: 0.46, k: 0.52, front: true },
+];
+
+/**
+ * Forma de moverse y de "hacer la tarea" de cada héroe (mismo orden que los colores).
+ * walk: f = pasos por segundo, bob = rebote (px), sway = balanceo (rad), sq = aplastamiento, lean = inclinación hacia delante,
+ *       gait = rasgo propio del paso.
+ * task: fx = movimiento mientras resuelve la tarea, glyph = símbolo que va soltando, every = cada cuántos segundos.
+ */
+export type Gait = 'march' | 'skip' | 'stomp' | 'glide' | 'shuffle' | 'hop' | 'twirl' | 'float' | 'glitch' | 'spring';
+export type TaskFx = 'hammer' | 'paint' | 'tap' | 'float' | 'scan' | 'hunt' | 'pixel' | 'sketch' | 'glitch' | 'plug';
+
+export interface HeroStyle {
+  walk: { f: number; bob: number; sway: number; sq: number; lean: number; gait: Gait };
+  task: { fx: TaskFx; glyphs: string[]; every: number };
+}
+
+export const HERO_STYLES: HeroStyle[] = [
+  // Naranja HTML: paso firme de obrero, martillea etiquetas
+  { walk: { f: 10, bob: 6, sway: 0.06, sq: 0.03, lean: 0.03, gait: 'march' }, task: { fx: 'hammer', glyphs: ['</>', '<div>', '<p>'], every: 0.8 } },
+  // Violeta Estilo: andar artístico con saltitos, pinta con la brocha
+  { walk: { f: 8, bob: 9, sway: 0.1, sq: 0.05, lean: 0, gait: 'skip' }, task: { fx: 'paint', glyphs: ['{ }', 'color', '.css'], every: 0.9 } },
+  // Amarillo Script: pasos rápidos y nerviosos, teclea a toda velocidad
+  { walk: { f: 14, bob: 4, sway: 0.05, sq: 0.02, lean: 0.06, gait: 'shuffle' }, task: { fx: 'tap', glyphs: ['JS', '( )', '=>'], every: 0.55 } },
+  // Azul Nube: flota suave como una nube, sube datos
+  { walk: { f: 6, bob: 3, sway: 0.03, sq: 0.01, lean: 0, gait: 'float' }, task: { fx: 'float', glyphs: ['cloud', 'sync', 'git'], every: 1 } },
+  // Petróleo Firewall: pisotón pesado de guardia, escanea la red
+  { walk: { f: 7, bob: 5, sway: 0.03, sq: 0.06, lean: 0, gait: 'stomp' }, task: { fx: 'scan', glyphs: ['SSL', 'WAF', 'OK'], every: 1.1 } },
+  // Verde Debug: saltitos de rana, caza bugs
+  { walk: { f: 9, bob: 11, sway: 0.04, sq: 0.07, lean: 0.02, gait: 'hop' }, task: { fx: 'hunt', glyphs: ['bug', '✓', 'fix'], every: 0.85 } },
+  // Rosa Píxel: andar con giro coqueto, pinta píxeles
+  { walk: { f: 9, bob: 7, sway: 0.13, sq: 0.03, lean: 0, gait: 'twirl' }, task: { fx: 'pixel', glyphs: ['px', 'rgb', '#f4a'], every: 0.7 } },
+  // Blanco Lienzo: se desliza tranquilo, boceta el diseño
+  { walk: { f: 7, bob: 2, sway: 0.02, sq: 0.01, lean: 0.04, gait: 'glide' }, task: { fx: 'sketch', glyphs: ['<svg>', 'grid', 'wire'], every: 1.2 } },
+  // Rojo Error: paso con tirones de glitch, todo parpadea
+  { walk: { f: 11, bob: 6, sway: 0.07, sq: 0.03, lean: 0.02, gait: 'glitch' }, task: { fx: 'glitch', glyphs: ['500', 'ERR', '!?'], every: 0.65 } },
+  // Cian Cable: muelle elástico, enchufa cables
+  { walk: { f: 10, bob: 8, sway: 0.05, sq: 0.08, lean: 0, gait: 'spring' }, task: { fx: 'plug', glyphs: ['ping', '<->', 'LAN'], every: 0.9 } },
 ];

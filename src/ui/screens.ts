@@ -8,102 +8,15 @@ import type { RoomPublic, Phase } from '../types';
 import { normalizeServerUrl } from '../app/settings';
 
 // ------------------------------------------------------------------ logo
-export function logoMark(size = 120): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d')!;
-  const s = size / 128;
-  g.scale(s, s);
-  g.translate(64, 64);
-  // fondo
-  const bg = g.createLinearGradient(-60, -60, 60, 60);
-  bg.addColorStop(0, '#151d3f');
-  bg.addColorStop(1, '#070a18');
-  g.beginPath();
-  g.roundRect(-62, -62, 124, 124, 30);
-  g.fillStyle = bg;
-  g.fill();
-  g.strokeStyle = 'rgba(25,240,255,0.55)';
-  g.lineWidth = 2.5;
-  g.stroke();
-  // rejilla
-  g.save();
-  g.beginPath();
-  g.roundRect(-62, -62, 124, 124, 30);
-  g.clip();
-  g.strokeStyle = 'rgba(120,200,255,0.10)';
-  g.lineWidth = 1;
-  for (let i = -60; i <= 60; i += 12) {
-    g.beginPath(); g.moveTo(i, -62); g.lineTo(i, 62); g.stroke();
-    g.beginPath(); g.moveTo(-62, i); g.lineTo(62, i); g.stroke();
-  }
-  g.restore();
-  // personaje
-  g.save();
-  g.translate(0, 14);
-  const body = g.createLinearGradient(-34, -50, 34, 30);
-  body.addColorStop(0, '#9ff5ff');
-  body.addColorStop(0.5, '#2bb8e8');
-  body.addColorStop(1, '#135e96');
-  g.beginPath();
-  g.roundRect(-34, -44, 68, 74, 32);
-  g.fillStyle = body;
-  g.fill();
-  g.strokeStyle = '#05060f';
-  g.lineWidth = 4;
-  g.stroke();
-  // mochila
-  g.beginPath();
-  g.roundRect(-48, -24, 20, 34, 8);
-  g.fillStyle = '#1b5a86';
-  g.fill();
-  g.stroke();
-  // visor
-  g.beginPath();
-  g.roundRect(-22, -34, 48, 26, 12);
-  g.fillStyle = '#0a0d1f';
-  g.fill();
-  g.save();
-  g.beginPath();
-  g.roundRect(-19, -31, 42, 20, 10);
-  g.clip();
-  const glass = g.createLinearGradient(-19, -31, 23, -11);
-  glass.addColorStop(0, '#f2ffff');
-  glass.addColorStop(0.5, '#8ff2ff');
-  glass.addColorStop(1, '#1b9ed8');
-  g.fillStyle = glass;
-  g.fillRect(-19, -31, 42, 20);
-  g.fillStyle = '#0b1530';
-  g.fillRect(-19, -23, 42, 2.5);
-  g.fillStyle = 'rgba(10,20,44,0.9)';
-  g.beginPath();
-  g.ellipse(8, -21, 5, 6, 0, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-  // antena
-  g.strokeStyle = '#c7d2ff';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(14, -44);
-  g.quadraticCurveTo(22, -60, 28, -66);
-  g.stroke();
-  g.fillStyle = '#ff2e88';
-  g.shadowColor = '#ff2e88';
-  g.shadowBlur = 12;
-  g.beginPath();
-  g.arc(29, -67, 5, 0, Math.PI * 2);
-  g.fill();
-  g.shadowBlur = 0;
-  g.restore();
-  // glitch
-  g.save();
-  g.globalCompositeOperation = 'source-atop';
-  for (const [y, w, x, col] of [[-18, 46, -52, 'rgba(255,46,136,0.55)'], [16, 34, -30, 'rgba(25,240,255,0.35)'], [-52, 26, 6, 'rgba(255,255,255,0.25)']] as const) {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, 3.5);
-  }
-  g.restore();
-  return c;
+/** Logo de portada: los astronautas del juego (imagen en assets/logo.png). */
+export function logoMark(size = 120): HTMLImageElement {
+  const img = document.createElement('img');
+  img.src = 'assets/logo.png';
+  img.alt = 'Glitch - CP2';
+  img.width = size;
+  img.height = size;
+  img.decoding = 'async';
+  return img;
 }
 
 export function screenHeader(title: string, sub: string | null, onBack: (() => void) | null, extra?: HTMLElement): HTMLElement {
@@ -133,7 +46,7 @@ export class MenuScreen {
         h('strong', { text: 'Servidor no configurado' }),
         h('span', { text: 'Configura la conexión del servidor para jugar online.' })),
       h('button', { class: 'btn btn-primary', type: 'button', onClick: () => app.goto('settings') }, 'Abrir ajustes'));
-    this.nameWarn = h('div', { class: 'name-warn', text: 'Ponle un nombre a tu Minibot para continuar.' });
+    this.nameWarn = h('div', { class: 'name-warn', text: 'Ponle un nombre a tu astronauta para continuar.' });
     this.profileEditor = new ProfileEditor(app.settings.profile, {
       onChange: (p) => { app.applyProfile(p); this.refreshName(); },
     });
@@ -150,7 +63,7 @@ export class MenuScreen {
           h('p', { class: 'tagline', text: GAME_TAGLINE }))),
       h('div', { class: 'menu-main' },
         h('div', { class: 'panel profile-panel' },
-          h('h2', { class: 'panel-title' }, icon('users', 18), 'Tu Minibot'),
+          h('h2', { class: 'panel-title' }, icon('users', 18), 'Tu astronauta'),
           this.profileEditor.root,
           this.nameWarn,
         ),
@@ -169,8 +82,7 @@ export class MenuScreen {
           h('div', { class: 'server-status' }, this.statusChip, this.statusText),
         )),
       h('footer', { class: 'menu-foot' },
-        h('span', { text: 'Juego didáctico para el Certificado de Profesionalidad de Confección de páginas web (CP2).' }),
-        h('span', { class: 'foot-dim', text: '4 a 10 jugadores · salas por código · sin registro' })),
+        h('span', { text: 'Juego de programación didáctico desarrollado por RawProyect' })),
     );
     this.refreshName();
   }
@@ -390,7 +302,7 @@ export class BrowserScreen {
       h('h3', { text: 'Todavía no hay salas abiertas' }),
       h('p', { text: 'Crea una sala, comparte su código o enlace con tus compañeros y empieza cuando estéis al menos 4.' }),
       h('button', { class: 'btn btn-primary', type: 'button', onClick: () => app.createRoom() }, 'Crear sala'));
-    this.nameWarn = h('div', { class: 'name-warn', text: 'Escribe un nombre para tu Minibot en el menú antes de entrar.' });
+    this.nameWarn = h('div', { class: 'name-warn', text: 'Escribe un nombre para tu astronauta en el menú antes de entrar.' });
     this.root = h('section', { class: 'view screen browser-screen' },
       screenHeader('Salas abiertas', 'Entra en una sala por código o crea la tuya', () => app.goto('menu'),
         h('div', { class: 'head-extra' }, this.count, h('button', { class: 'btn btn-icon btn-ghost', type: 'button', 'aria-label': 'Actualizar', onClick: () => app.requestRooms(true) }, icon('bolt', 18)))),

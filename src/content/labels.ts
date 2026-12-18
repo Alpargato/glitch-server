@@ -1,6 +1,6 @@
 // Textos y metadatos de contenido (español).
-export const GAME_TITLE = 'GLITCH A BORDO';
-export const GAME_SUBTITLE = 'PROTOCOLO C2';
+export const GAME_TITLE = 'GLITCH';
+export const GAME_SUBTITLE = 'CP2';
 export const GAME_TAGLINE = 'Seis salas. Seis pruebas. Un impostor.';
 
 export interface RoomMeta {

@@ -62,10 +62,10 @@ export function heroPortrait(colorIdx: number, topper: number, size = 72, opts: 
     if (opts.ghost || opts.dead) g.globalAlpha = 0.55;
     if (opts.dead) g.filter = 'grayscale(0.8) brightness(0.8)';
     const row = Math.max(0, Math.min(9, colorIdx | 0));
-    g.drawImage(atlas, DIR.FRONT * HERO_FRAME_W, row * HERO_FRAME_H, HERO_FRAME_W, HERO_FRAME_H, ox, oy, HERO_FRAME_W * k, HERO_FRAME_H * k);
+    g.drawImage(atlas, DIR.DOWN * HERO_FRAME_W, row * HERO_FRAME_H, HERO_FRAME_W, HERO_FRAME_H, ox, oy, HERO_FRAME_W * k, HERO_FRAME_H * k);
     const conf = HATS[t];
     if (conf && hat.naturalWidth) {
-      const hb = headBox(DIR.FRONT);
+      const hb = headBox(DIR.DOWN);
       const W = hb.w;
       const hw = conf.w * W;
       const hh = (hw * hat.naturalHeight) / hat.naturalWidth;

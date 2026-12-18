@@ -374,7 +374,8 @@ export class Hud {
         optBox, feedback,
         h('footer', { class: 'q-foot' }, h('span', { class: 'q-tip', text: 'Si fallas, te explico la respuesta y podrás reintentarlo.' }), closeBtn)),
     );
-    const m = this.openModal('question', body, { dismissable: true, cls: 'q-back', onClose: () => { this.q = null; this.app.onQuestionClosed(); } });
+    const m = this.openModal('question', body, { dismissable: true, cls: 'q-back', onClose: () => { this.q = null; this.app.world?.setTasking(false); this.app.onQuestionClosed(); } });
+    this.app.world?.setTasking(true);
     this.q = { q, chosen: -1, locked: false, result: null, retryAt: 0, options, feedback, closeBtn, close: m.close };
   }
 
@@ -451,6 +452,7 @@ export class Hud {
     if (!this.q) return;
     const m = this.modals.get('question');
     this.q = null;
+    this.app.world?.setTasking(false);
     if (m) { m.close(); this.modals.delete('question'); }
     if (notify) this.app.onQuestionClosed();
   }
@@ -464,7 +466,7 @@ export class Hud {
       h('span', {}, h('i', { class: 'ld self' }), 'Tú'), h('span', {}, h('i', { class: 'ld you' }), 'Jugadores'),
       h('span', {}, h('i', { class: 'ld body' }), 'Cuerpos'), h('span', {}, h('i', { class: 'ld task' }), 'Tus tareas'),
       h('span', {}, h('i', { class: 'ld sab' }), 'Sabotaje'));
-    wrap.append(h('h2', { text: 'Estación Protocolo C2' }), h('div', { class: 'map-img-wrap' }, img, dots), legend);
+    wrap.append(h('h2', { text: 'Estación CP2' }), h('div', { class: 'map-img-wrap' }, img, dots), legend);
     this.openModal('map', wrap, { cls: 'map-back' });
     const draw = () => {
       if (!this.modals.has('map')) return;

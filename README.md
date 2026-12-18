@@ -1,6 +1,6 @@
-# Glitch a Bordo: Protocolo C2
+# Glitch - CP2
 
-Juego multijugador online de deducción social para el Certificado de Profesionalidad (nivel 2) **Confección y publicación de páginas web**. De 4 a 10 jugadores en la Estación Protocolo C2: la tripulación responde preguntas de HTML, CSS, JavaScript, accesibilidad y publicación web en las terminales; El Glitch intenta eliminarla sin ser descubierto.
+Juego de programación didáctico desarrollado por RawProyect. Multijugador online de deducción social para 4 a 10 jugadores: la tripulación responde preguntas de HTML, CSS, JavaScript, accesibilidad y publicación web en las terminales; El Glitch intenta eliminarla sin ser descubierto.
 
 **Jugar:** https://glitch-server-kkmo.onrender.com
 

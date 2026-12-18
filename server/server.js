@@ -1,4 +1,4 @@
-// Servidor de juego Glitch a Bordo: Protocolo C2.
+// Servidor de juego Glitch - CP2.
 // Node.js + ws, estado en memoria. Pensado para el plan gratuito de Render (Web Service).
 // Variables de entorno:
 //   PORT             puerto (Render lo asigna)
@@ -84,7 +84,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
       ok: true,
-      name: 'Glitch a Bordo: Protocolo C2 — servidor de partidas',
+      name: 'Glitch - CP2 — servidor de partidas',
       version: PROTOCOL_VERSION,
       rooms: rooms.size,
       players: [...rooms.values()].reduce((a, r) => a + r.players.size, 0),

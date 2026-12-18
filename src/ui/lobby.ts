@@ -85,7 +85,7 @@ export class LobbyScreen {
   private openMap() {
     if (!this.app.thumbnail) { toast('El mapa se está preparando…', 'info'); return; }
     const m = openModal(h('div', { class: 'map-modal' },
-      h('h2', { text: 'Estación Protocolo C2' }),
+      h('h2', { text: 'Estación CP2' }),
       h('img', { class: 'map-img-full', src: this.app.thumbnail, alt: 'Mapa de la estación' }),
       h('p', { class: 'muted', text: 'Muelle central con botón de emergencia, y cinco módulos temáticos conectados por pasillos en anillo: HTML, CSS, JavaScript, Accesibilidad y Publicación. Una terminal por sala.' })), { cls: 'map-back' });
     void m;

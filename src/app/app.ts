@@ -73,7 +73,7 @@ export class App {
     this.root.appendChild(this.viewHost);
     this.loader = h('div', { class: 'load-ov hidden', 'aria-live': 'polite' },
       h('div', { class: 'load-box' },
-        h('div', { class: 'load-glitch', 'data-t': 'GLITCH A BORDO', text: 'GLITCH A BORDO' }),
+        h('div', { class: 'load-glitch', 'data-t': 'GLITCH - CP2', text: 'GLITCH - CP2' }),
         h('p', { text: 'Montando la estación…' }),
         h('div', { class: 'load-bar' }, h('div', { class: 'load-fill' }))));
     this.root.appendChild(this.loader);
@@ -217,7 +217,7 @@ export class App {
   // ---------------------------------------------------------- crear / unirse
   createRoom() {
     if (!this.requireServer()) return;
-    if (!this.validName()) { this.goto('menu'); toast('Escribe primero el nombre de tu Minibot', 'warn'); return; }
+    if (!this.validName()) { this.goto('menu'); toast('Escribe primero el nombre de tu astronauta', 'warn'); return; }
     audio.unlock(); audio.play('click');
     const payload = { t: 'create_room', ...this.profile() };
     if (!this.sock.isOpen) { this.pending = { type: 'create' }; this.connect(); toast('Conectando con el servidor…', 'info'); return; }
@@ -227,7 +227,7 @@ export class App {
   joinRoom(code: string) {
     const c = code.trim().toUpperCase();
     if (!this.requireServer()) return;
-    if (!this.validName()) { this.goto('menu'); toast('Escribe primero el nombre de tu Minibot', 'warn'); return; }
+    if (!this.validName()) { this.goto('menu'); toast('Escribe primero el nombre de tu astronauta', 'warn'); return; }
     audio.unlock(); audio.play('click');
     if (!this.sock.isOpen) { this.pending = { type: 'join', code: c }; this.pendingCode = c; this.connect(); toast('Conectando con el servidor…', 'info'); return; }
     this.sock.send({ t: 'join_room', code: c, ...this.profile() });

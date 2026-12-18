@@ -1,4 +1,4 @@
-// Editor del Minibot: nombre, color y topper. Se usa en el menú y en ajustes.
+// Editor del astronauta: nombre, color y topper. Se usa en el menú y en ajustes.
 import { h, clear, COLORS, TOPPERS } from './dom';
 import type { Profile } from '../types';
 import { ASSET } from '../game/art/heroes';

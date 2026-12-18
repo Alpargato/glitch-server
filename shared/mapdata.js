@@ -1,4 +1,4 @@
-// Geometría de la Estación Protocolo C2 sobre la imagen del mapa (mapa1trans.png, 1344 x 756).
+// Geometría de la estación sobre la imagen del mapa (mapa1trans.png, 1344 x 756).
 // TODAS las coordenadas de este archivo están en píxeles de la IMAGEN; shared/map.js las escala al mundo.
 // Lo usan cliente (dibujo, colisión, minimapa) y servidor (validación), así que ambos ven las mismas paredes.
 

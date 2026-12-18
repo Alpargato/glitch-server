@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "description": "Glitch a Bordo: Protocolo C2 - juego multijugador para el Certificado de Profesionalidad de Confección y publicación de páginas web",
+  "description": "Glitch - CP2: juego de programación didáctico desarrollado por RawProyect",
   "packageManager": "npm@10.9.9",
   "engines": {
     "node": ">=20"

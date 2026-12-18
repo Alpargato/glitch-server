@@ -1,233 +1,103 @@
-// Datos compartidos del mapa de la Estación. Usado por el cliente (render/collision) y el servidor (validación).
-// Coordenadas en píxeles del mundo. Mapa de 2560 x 1760.
+// Datos compartidos del mapa de la Estación. Usado por el cliente (dibujo, colisión) y el servidor (validación).
+// La geometría se define sobre la imagen del mapa (shared/mapdata.js) y aquí se escala a coordenadas de mundo.
+// La colisión usa una rejilla de celdas caminables generada a partir de los polígonos de suelo y los muebles:
+// cliente y servidor generan exactamente la misma rejilla, así que nunca discrepan sobre dónde hay pared.
 
-export const MAP_WIDTH = 2560;
-export const MAP_HEIGHT = 1760;
-export const WALL_T = 22; // grosor de pared
-export const PLAYER_RADIUS = 13;
+import {
+  IMAGE_W, IMAGE_H, SCALE, FLOOR_SHAPES, OBSTACLES, TERMINAL_POINTS, EMERGENCY_POINT,
+  FIX_POINTS_IMG, VENT_POINTS, DOOR_RECTS, SPAWN_CENTER,
+} from './mapdata.js';
 
-/** @typedef {{x:number,y:number,w:number,h:number}} Rect */
+export const MAP_IMAGE = '/assets/map/station.png';
+export const MAP_SCALE = SCALE;
+export const MAP_WIDTH = IMAGE_W * SCALE;
+export const MAP_HEIGHT = IMAGE_H * SCALE;
+/** Radio de colisión de los pies del jugador (mundo). */
+export const PLAYER_RADIUS = 15;
 
-/** Salas jugables (piso). La primera es el muelle central (spawn + botón de emergencia). */
-export const ROOMS = [
-  {
-    id: 'hub',
-    name: 'Muelle de Tripulación',
-    short: 'Muelle',
-    subject: 'Fundamentos de la web',
-    color: '#19f0ff',
-    accent: '#19f0ff',
-    floor: { x: 920, y: 440, w: 860, h: 880 },
-    task: true,
-  },
-  {
-    id: 'html',
-    name: 'Laboratorio HTML',
-    short: 'HTML',
-    subject: 'Estructura y etiquetas HTML5',
-    color: '#ff9f43',
-    accent: '#ff9f43',
-    floor: { x: 1000, y: 60, w: 660, h: 240 },
-    task: true,
-  },
-  {
-    id: 'css',
-    name: 'Estudio CSS',
-    short: 'CSS',
-    subject: 'Estilos, maquetación y responsive',
-    color: '#38e8ff',
-    accent: '#38e8ff',
-    floor: { x: 240, y: 740, w: 540, h: 300 },
-    task: true,
-  },
-  {
-    id: 'js',
-    name: 'Núcleo JavaScript',
-    short: 'JS',
-    subject: 'Programación, DOM y eventos',
-    color: '#ffe14d',
-    accent: '#ffe14d',
-    floor: { x: 1920, y: 740, w: 540, h: 300 },
-    task: true,
-  },
-  {
-    id: 'a11y',
-    name: 'Módulo Accesibilidad',
-    short: 'A11Y',
-    subject: 'Accesibilidad y usabilidad web',
-    color: '#a879ff',
-    accent: '#a879ff',
-    floor: { x: 620, y: 1460, w: 540, h: 260 },
-    task: true,
-  },
-  {
-    id: 'pub',
-    name: 'Torre de Publicación',
-    short: 'Publicación',
-    subject: 'Alojamiento, dominio y despliegue',
-    color: '#ff4d6d',
-    accent: '#ff4d6d',
-    floor: { x: 1400, y: 1460, w: 540, h: 260 },
-    task: true,
-  },
-];
+const S = SCALE;
+const sp = (p) => [p[0] * S, p[1] * S];
 
+/** Salas con tarea: el orden es el del banco de preguntas. */
+const ROOM_INFO = {
+  hub: { name: 'Muelle de Tripulación', short: 'Muelle', subject: 'Fundamentos de la web', color: '#19f0ff' },
+  html: { name: 'Laboratorio HTML', short: 'HTML', subject: 'Estructura y etiquetas HTML5', color: '#ff9f43' },
+  css: { name: 'Estudio CSS', short: 'CSS', subject: 'Estilos, maquetación y responsive', color: '#38e8ff' },
+  js: { name: 'Núcleo JavaScript', short: 'JS', subject: 'Programación, DOM y eventos', color: '#ffe14d' },
+  a11y: { name: 'Módulo Accesibilidad', short: 'A11Y', subject: 'Accesibilidad y usabilidad web', color: '#a879ff' },
+  pub: { name: 'Torre de Publicación', short: 'Publicación', subject: 'Alojamiento, dominio y despliegue', color: '#ff4d6d' },
+};
+
+/** Todas las zonas (salas y pasillos) escaladas al mundo. */
+export const AREAS = FLOOR_SHAPES.map((s) => {
+  const poly = s.poly.map(sp);
+  const xs = poly.map((p) => p[0]);
+  const ys = poly.map((p) => p[1]);
+  const bbox = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  return { id: s.id, room: s.room, name: s.area, poly, bbox, cx: bbox.x + bbox.w / 2, cy: bbox.y + bbox.h / 2 };
+});
+
+export const ROOMS = Object.keys(ROOM_INFO).map((id) => {
+  const a = AREAS.find((x) => x.id === id);
+  return { id, ...ROOM_INFO[id], accent: ROOM_INFO[id].color, floor: a.bbox, poly: a.poly, task: true };
+});
 export const ROOM_BY_ID = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 export const ROOM_ORDER = ROOMS.map((r) => r.id);
 
-/** Pasillos (piso). Forman un anillo alrededor del muelle. */
-export const CORRIDORS = [
-  { id: 'ctop', floor: { x: 780, y: 300, w: 1140, h: 140 } },
-  { id: 'cright', floor: { x: 1780, y: 440, w: 140, h: 880 } },
-  { id: 'cbottom', floor: { x: 780, y: 1320, w: 1140, h: 140 } },
-  { id: 'cleft', floor: { x: 780, y: 440, w: 140, h: 880 } },
-];
+/** Compuertas (se cierran con el sabotaje de compuertas). */
+export const DOORS = DOOR_RECTS.map((d) => ({
+  id: d.id, room: d.room, orient: d.w > d.h ? 'h' : 'v', x: d.x * S, y: d.y * S, w: d.w * S, h: d.h * S,
+}));
 
-export const FLOORS = [...ROOMS.map((r) => r.floor), ...CORRIDORS.map((c) => c.floor)];
+export const TERMINALS = TERMINAL_POINTS.map((t) => ({ ...t, kind: 'console', x: t.x * S, y: t.y * S }));
+export const EMERGENCY = { x: EMERGENCY_POINT.x * S, y: EMERGENCY_POINT.y * S, r: EMERGENCY_POINT.r * S };
+export const FIX_POINTS = Object.fromEntries(Object.entries(FIX_POINTS_IMG).map(([k, f]) => [k, { ...f, x: f.x * S, y: f.y * S }]));
+export const VENTS = VENT_POINTS.map((v) => ({ id: v.id, x: v.x * S, y: v.y * S, room: v.area, area: v.area }));
 
-/**
- * Puertas (huecos en la pared). Cada puerta está en un borde de una sala y conecta con un pasillo.
- * orient 'h' = puerta horizontal (hueco en pared horizontal, x..x+w), 'v' = vertical.
- * Cuando el impostor cierra una sala (sabotaje de compuertas) se bloquea `rect`.
- */
-export const DOORS = [
-  { id: 'hub-top', room: 'hub', orient: 'h', x: 1260, y: 440, w: 140, h: WALL_T + 4 },
-  { id: 'hub-bottom', room: 'hub', orient: 'h', x: 1260, y: 1320 - WALL_T - 4, w: 140, h: WALL_T + 4 },
-  { id: 'hub-left', room: 'hub', orient: 'v', x: 920 - WALL_T - 4, y: 830, w: WALL_T + 4, h: 100 },
-  { id: 'hub-right', room: 'hub', orient: 'v', x: 1780, y: 830, w: WALL_T + 4, h: 100 },
-  { id: 'html', room: 'html', orient: 'h', x: 1290, y: 300 - WALL_T - 4, w: 100, h: WALL_T + 4 },
-  { id: 'css', room: 'css', orient: 'v', x: 780, y: 830, w: WALL_T + 4, h: 100 },
-  { id: 'js', room: 'js', orient: 'v', x: 1920 - WALL_T - 4, y: 830, w: WALL_T + 4, h: 100 },
-  { id: 'a11y', room: 'a11y', orient: 'h', x: 840, y: 1460 - WALL_T - 4, w: 100, h: WALL_T + 4 },
-  { id: 'pub', room: 'pub', orient: 'h', x: 1640, y: 1460 - WALL_T - 4, w: 100, h: WALL_T + 4 },
-];
-
-/** Terminales de tarea: una por sala. */
-export const TERMINALS = [
-  { id: 't-hub', room: 'hub', x: 1150, y: 1200, kind: 'console', label: 'Terminal de Fundamentos' },
-  { id: 't-html', room: 'html', x: 1330, y: 180, kind: 'console', label: 'Terminal HTML' },
-  { id: 't-css', room: 'css', x: 500, y: 890, kind: 'console', label: 'Terminal CSS' },
-  { id: 't-js', room: 'js', x: 2190, y: 890, kind: 'console', label: 'Terminal JavaScript' },
-  { id: 't-a11y', room: 'a11y', x: 890, y: 1580, kind: 'console', label: 'Terminal de Accesibilidad' },
-  { id: 't-pub', room: 'pub', x: 1670, y: 1580, kind: 'console', label: 'Terminal de Publicación' },
-];
-
-/** Botón de emergencia. */
-export const EMERGENCY = { x: 1350, y: 880, r: 42 };
-
-/** Puntos de reparación de sabotajes. */
-export const FIX_POINTS = {
-  lights: { id: 'fix-lights', kind: 'lights', x: 2380, y: 980, room: 'js', label: 'Cuadro eléctrico' },
-  reactorA: { id: 'fix-reactorA', kind: 'reactor', x: 1500, y: 1650, room: 'pub', label: 'Consola del reactor A' },
-  reactorB: { id: 'fix-reactorB', kind: 'reactor', x: 1840, y: 1650, room: 'pub', label: 'Consola del reactor B' },
-};
-
-/** Respiraderos: solo el impostor los usa para teletransportarse. */
-export const VENTS = [
-  { id: 'v-html', x: 1560, y: 250, room: 'html' },
-  { id: 'v-css', x: 320, y: 800, room: 'css' },
-  { id: 'v-js', x: 2380, y: 800, room: 'js' },
-  { id: 'v-a11y', x: 700, y: 1650, room: 'a11y' },
-  { id: 'v-pub', x: 1470, y: 1650, room: 'pub' },
-];
-
-/** Obstáculos con colisión y dibujo. */
-export const PROPS = [
-  // Muelle
-  { id: 'p1', kind: 'podium', x: 1310, y: 840, w: 80, h: 80 },
-  { id: 'p2', kind: 'plant', x: 960, y: 470, w: 44, h: 44 },
-  { id: 'p3', kind: 'plant', x: 1696, y: 470, w: 44, h: 44 },
-  { id: 'p4', kind: 'plant', x: 960, y: 1246, w: 44, h: 44 },
-  { id: 'p5', kind: 'plant', x: 1696, y: 1246, w: 44, h: 44 },
-  { id: 'p6', kind: 'bench', x: 1000, y: 640, w: 130, h: 40 },
-  { id: 'p7', kind: 'bench', x: 1570, y: 640, w: 130, h: 40 },
-  { id: 'p8', kind: 'bench', x: 1000, y: 1080, w: 130, h: 40 },
-  { id: 'p9', kind: 'bench', x: 1570, y: 1080, w: 130, h: 40 },
-  { id: 'p10', kind: 'console', x: 990, y: 780, w: 56, h: 40 },
-  { id: 'p11', kind: 'console', x: 1654, y: 780, w: 56, h: 40 },
-  { id: 'p12', kind: 'vending', x: 990, y: 980, w: 56, h: 60 },
-  { id: 'p13', kind: 'vending', x: 1654, y: 980, w: 56, h: 60 },
-  { id: 'p14', kind: 'crate', x: 1400, y: 520, w: 44, h: 40 },
-  { id: 'p15', kind: 'crate', x: 1256, y: 1230, w: 44, h: 40 },
-  // HTML
-  { id: 'p20', kind: 'terminal', x: 1300, y: 160, w: 60, h: 40, link: 't-html' },
-  { id: 'p21', kind: 'crate', x: 1040, y: 110, w: 60, h: 54 },
-  { id: 'p22', kind: 'crate', x: 1120, y: 220, w: 50, h: 46 },
-  { id: 'p23', kind: 'plant', x: 1590, y: 230, w: 44, h: 44 },
-  { id: 'p24', kind: 'tagblock', x: 1150, y: 120, w: 70, h: 70 },
-  { id: 'p25', kind: 'desk', x: 1420, y: 200, w: 120, h: 56 },
-  // CSS
-  { id: 'p30', kind: 'terminal', x: 470, y: 870, w: 60, h: 40, link: 't-css' },
-  { id: 'p31', kind: 'barrel', x: 300, y: 780, w: 40, h: 40 },
-  { id: 'p32', kind: 'barrel', x: 350, y: 780, w: 40, h: 40 },
-  { id: 'p33', kind: 'barrel', x: 300, y: 960, w: 40, h: 40 },
-  { id: 'p34', kind: 'canvas', x: 600, y: 760, w: 120, h: 40 },
-  { id: 'p35', kind: 'plant', x: 700, y: 970, w: 44, h: 44 },
-  // JS
-  { id: 'p40', kind: 'terminal', x: 2160, y: 870, w: 60, h: 40, link: 't-js' },
-  { id: 'p41', kind: 'rack', x: 1990, y: 760, w: 90, h: 50 },
-  { id: 'p42', kind: 'rack', x: 2100, y: 760, w: 90, h: 50 },
-  { id: 'p43', kind: 'rack', x: 1990, y: 980, w: 90, h: 50 },
-  { id: 'p44', kind: 'rack', x: 2100, y: 980, w: 90, h: 50 },
-  { id: 'p45', kind: 'panel', x: 2400, y: 940, w: 24, h: 80, link: 'fix-lights' },
-  { id: 'p46', kind: 'plant', x: 2320, y: 960, w: 44, h: 44 },
-  // A11y
-  { id: 'p50', kind: 'terminal', x: 860, y: 1560, w: 60, h: 40, link: 't-a11y' },
-  { id: 'p51', kind: 'bench', x: 1040, y: 1540, w: 100, h: 40 },
-  { id: 'p52', kind: 'crate', x: 660, y: 1490, w: 50, h: 46 },
-  { id: 'p53', kind: 'plant', x: 1100, y: 1660, w: 44, h: 44 },
-  // Publicación
-  { id: 'p60', kind: 'terminal', x: 1640, y: 1560, w: 60, h: 40, link: 't-pub' },
-  { id: 'p61', kind: 'reactor', x: 1470, y: 1630, w: 60, h: 40, link: 'fix-reactorA' },
-  { id: 'p62', kind: 'reactor', x: 1810, y: 1630, w: 60, h: 40, link: 'fix-reactorB' },
-  { id: 'p63', kind: 'crate', x: 1890, y: 1500, w: 50, h: 46 },
-  { id: 'p64', kind: 'antenna', x: 1420, y: 1500, w: 44, h: 44 },
-];
-
-/** Colores de tripulantes (10). */
+/** Colores de tripulantes: mismo orden que las filas de la hoja de héroes. */
 export const COLORS = [
-  { id: 0, name: 'Coral', hex: '#ff4d6d' },
-  { id: 1, name: 'Cobalto', hex: '#3aa0ff' },
-  { id: 2, name: 'Menta', hex: '#3ddc84' },
-  { id: 3, name: 'Fresa', hex: '#ff7ad9' },
-  { id: 4, name: 'Mandarina', hex: '#ff9f43' },
-  { id: 5, name: 'Limón', hex: '#ffe14d' },
-  { id: 6, name: 'Grafito', hex: '#3b3f5c' },
-  { id: 7, name: 'Blanco', hex: '#f4f6ff' },
-  { id: 8, name: 'Lavanda', hex: '#a879ff' },
-  { id: 9, name: 'Cian', hex: '#38e8ff' },
+  { id: 0, name: 'Naranja HTML', hex: '#ff7a1a' },
+  { id: 1, name: 'Violeta Estilo', hex: '#9b5cf0' },
+  { id: 2, name: 'Amarillo Script', hex: '#ffc928' },
+  { id: 3, name: 'Azul Nube', hex: '#2f6fe0' },
+  { id: 4, name: 'Petróleo Firewall', hex: '#1f6f86' },
+  { id: 5, name: 'Verde Debug', hex: '#5ccf3a' },
+  { id: 6, name: 'Rosa Píxel', hex: '#f04fa8' },
+  { id: 7, name: 'Blanco Lienzo', hex: '#eef1f7' },
+  { id: 8, name: 'Rojo Error', hex: '#e8344a' },
+  { id: 9, name: 'Cian Cable', hex: '#2ec9e6' },
 ];
 
+/** Accesorios (mismo orden que la hoja de accesorios). */
 export const TOPPERS = [
-  { id: 0, name: 'Ninguno' },
-  { id: 1, name: 'Bombilla' },
-  { id: 2, name: 'Estrella' },
-  { id: 3, name: 'Corona' },
-  { id: 4, name: 'Gorra' },
-  { id: 5, name: 'Rayo' },
+  { id: 0, name: 'Diadema de código' },
+  { id: 1, name: 'Boina de estilos' },
+  { id: 2, name: 'Cascos cursor' },
+  { id: 3, name: 'Mini bug bot' },
+  { id: 4, name: 'Gorra firewall' },
+  { id: 5, name: 'Post-it 404' },
 ];
 
 // ---------------------------------------------------------------------------
-// Utilidades de geometría
+// Geometría básica
 // ---------------------------------------------------------------------------
 
-/** @param {Rect} r @param {number} x @param {number} y */
 export function pointInRect(r, x, y) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 
-/** @param {Rect} r @param {number} x @param {number} y */
-export function pointInRectStrict(r, x, y) {
-  return x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+export function pointInPoly(poly, x, y) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0];
+    const yi = poly[i][1];
+    const xj = poly[j][0];
+    const yj = poly[j][1];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
-/** Punto dentro de algún piso (sin radio). */
-export function isOnFloor(x, y) {
-  for (const f of FLOORS) if (pointInRect(f, x, y)) return true;
-  return false;
-}
-
-/** Círculo vs rectángulo. */
 export function circleHitsRect(cx, cy, r, rect) {
   const nx = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
   const ny = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
@@ -236,20 +106,84 @@ export function circleHitsRect(cx, cy, r, rect) {
   return dx * dx + dy * dy < r * r;
 }
 
+// ---------------------------------------------------------------------------
+// Rejilla caminable
+// ---------------------------------------------------------------------------
+
+/** Tamaño de celda de la rejilla (mundo). */
+export const CELL = 6;
+export const GRID_W = Math.ceil(MAP_WIDTH / CELL);
+export const GRID_H = Math.ceil(MAP_HEIGHT / CELL);
+
+function buildGrid() {
+  const g = new Uint8Array(GRID_W * GRID_H);
+  for (const a of AREAS) {
+    const x0 = Math.max(0, Math.floor(a.bbox.x / CELL));
+    const y0 = Math.max(0, Math.floor(a.bbox.y / CELL));
+    const x1 = Math.min(GRID_W - 1, Math.ceil((a.bbox.x + a.bbox.w) / CELL));
+    const y1 = Math.min(GRID_H - 1, Math.ceil((a.bbox.y + a.bbox.h) / CELL));
+    for (let gy = y0; gy <= y1; gy++) {
+      const cy = gy * CELL + CELL / 2;
+      for (let gx = x0; gx <= x1; gx++) {
+        if (g[gy * GRID_W + gx]) continue;
+        if (pointInPoly(a.poly, gx * CELL + CELL / 2, cy)) g[gy * GRID_W + gx] = 1;
+      }
+    }
+  }
+  for (const o of OBSTACLES) {
+    if (o.kind === 'circle') {
+      const cx = o.x * S;
+      const cy = o.y * S;
+      const r = o.r * S;
+      for (let gy = Math.floor((cy - r) / CELL); gy <= Math.ceil((cy + r) / CELL); gy++) {
+        for (let gx = Math.floor((cx - r) / CELL); gx <= Math.ceil((cx + r) / CELL); gx++) {
+          if (gx < 0 || gy < 0 || gx >= GRID_W || gy >= GRID_H) continue;
+          const dx = gx * CELL + CELL / 2 - cx;
+          const dy = gy * CELL + CELL / 2 - cy;
+          if (dx * dx + dy * dy <= r * r) g[gy * GRID_W + gx] = 0;
+        }
+      }
+    } else {
+      const rx0 = Math.floor((o.x * S) / CELL);
+      const ry0 = Math.floor((o.y * S) / CELL);
+      const rx1 = Math.ceil(((o.x + o.w) * S) / CELL);
+      const ry1 = Math.ceil(((o.y + o.h) * S) / CELL);
+      for (let gy = ry0; gy < ry1; gy++) {
+        for (let gx = rx0; gx < rx1; gx++) {
+          if (gx < 0 || gy < 0 || gx >= GRID_W || gy >= GRID_H) continue;
+          g[gy * GRID_W + gx] = 0;
+        }
+      }
+    }
+  }
+  return g;
+}
+
+export const WALK_GRID = buildGrid();
+
+/** ¿La celda que contiene (x,y) es suelo libre? */
+export function isWalkable(x, y) {
+  if (x < 0 || y < 0 || x >= MAP_WIDTH || y >= MAP_HEIGHT) return false;
+  return WALK_GRID[Math.floor(y / CELL) * GRID_W + Math.floor(x / CELL)] === 1;
+}
+
+/** Punto dentro de algún suelo (sin radio). Compatibilidad. */
+export function isOnFloor(x, y) {
+  return isWalkable(x, y);
+}
+
+const RING = Array.from({ length: 12 }, (_, i) => [Math.cos((i / 12) * Math.PI * 2), Math.sin((i / 12) * Math.PI * 2)]);
+
 /**
- * ¿Puede un jugador con centro (x,y) y radio r estar aquí?
- * @param {number} x @param {number} y @param {number} r
- * @param {string[]} [closedDoors] ids de puertas cerradas
+ * ¿Puede un jugador con pies en (x,y) y radio r estar aquí?
+ * @param {string[]|null} [closedDoors] ids de compuertas cerradas
  */
 export function canStand(x, y, r = PLAYER_RADIUS, closedDoors = null) {
-  if (x < 0 || y < 0 || x > MAP_WIDTH || y > MAP_HEIGHT) return false;
-  // centro debe estar en un piso
-  if (!isOnFloor(x, y)) return false;
-  // prop obstáculos
-  for (const p of PROPS) {
-    if (circleHitsRect(x, y, r, p)) return false;
+  if (!isWalkable(x, y)) return false;
+  for (const [cx, cy] of RING) {
+    if (!isWalkable(x + cx * r, y + cy * r * 0.7)) return false;
   }
-  if (closedDoors) {
+  if (closedDoors && closedDoors.length) {
     for (const d of DOORS) {
       if (closedDoors.includes(d.id) && circleHitsRect(x, y, r, d)) return false;
     }
@@ -257,18 +191,65 @@ export function canStand(x, y, r = PLAYER_RADIUS, closedDoors = null) {
   return true;
 }
 
-/** Deslizamiento por ejes: intenta mover dx/dy. Devuelve la nueva posición. */
+/**
+ * Movimiento con colisión: sub-pasos (no atraviesa paredes aunque vaya rápido),
+ * deslizamiento por ejes y "asistencia de esquina" (si chocas contra el canto de una
+ * puerta te empuja suavemente hacia el hueco, como en Among Us).
+ */
 export function moveWithCollision(x, y, dx, dy, r = PLAYER_RADIUS, closedDoors = null) {
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0) return { x, y, moved: false, blockedX: false, blockedY: false };
+  const steps = Math.max(1, Math.ceil(dist / 4));
+  const sx = dx / steps;
+  const sy = dy / steps;
   let nx = x;
   let ny = y;
-  if (dx !== 0 && canStand(nx + dx, ny, r, closedDoors)) nx += dx;
-  if (dy !== 0 && canStand(nx, ny + dy, r, closedDoors)) ny += dy;
-  return { x: nx, y: ny, moved: nx !== x || ny !== y };
+  let blockedX = false;
+  let blockedY = false;
+  for (let i = 0; i < steps; i++) {
+    if (sx !== 0 && sy !== 0 && canStand(nx + sx, ny + sy, r, closedDoors)) { nx += sx; ny += sy; continue; }
+    let movedStep = false;
+    if (sx !== 0) {
+      if (canStand(nx + sx, ny, r, closedDoors)) { nx += sx; movedStep = true; } else blockedX = true;
+    }
+    if (sy !== 0) {
+      if (canStand(nx, ny + sy, r, closedDoors)) { ny += sy; movedStep = true; } else blockedY = true;
+    }
+    if (!movedStep) {
+      // asistencia de esquina: probar a deslizar en perpendicular hacia el lado libre
+      const len = Math.hypot(sx, sy) || 1;
+      const ux = sx / len;
+      const uy = sy / len;
+      let nudged = false;
+      for (const off of [3, 6, 9, 12, 15, 18]) {
+        for (const sgn of [1, -1]) {
+          const px = -uy * sgn;
+          const py = ux * sgn;
+          // ¿hay hueco más adelante si me desplazo `off` en perpendicular?
+          if (canStand(nx + px * off + sx * 2, ny + py * off + sy * 2, r, closedDoors)) {
+            const tx = nx + px * Math.min(len, 2.5);
+            const ty = ny + py * Math.min(len, 2.5);
+            if (canStand(tx, ty, r, closedDoors)) { nx = tx; ny = ty; nudged = true; }
+            break;
+          }
+        }
+        if (nudged) break;
+      }
+      if (!nudged) break;
+    }
+  }
+  return { x: nx, y: ny, moved: nx !== x || ny !== y, blockedX, blockedY };
 }
 
-/** Sala donde está un punto (o null). */
+/** Sala con tarea donde está un punto (o null). */
 export function roomAt(x, y) {
-  for (const r of ROOMS) if (pointInRect(r.floor, x, y)) return r.id;
+  for (const r of ROOMS) if (pointInRect(r.floor, x, y) && pointInPoly(r.poly, x, y)) return r.id;
+  return null;
+}
+
+/** Nombre de la zona (sala o pasillo) donde está un punto. */
+export function areaAt(x, y) {
+  for (const a of AREAS) if (pointInRect(a.bbox, x, y) && pointInPoly(a.poly, x, y)) return a;
   return null;
 }
 
@@ -280,126 +261,35 @@ export function terminalOfRoom(roomId) {
   return TERMINALS.find((t) => t.room === roomId) || null;
 }
 
-/** Puntos de spawn en círculo alrededor del botón. */
+/** Busca el punto caminable más cercano (espiral). */
+export function nearestStandable(x, y, r = PLAYER_RADIUS, maxR = 400) {
+  if (canStand(x, y, r)) return { x, y };
+  for (let rad = 6; rad <= maxR; rad += 6) {
+    const n = Math.max(8, Math.floor(rad / 4));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const px = x + Math.cos(a) * rad;
+      const py = y + Math.sin(a) * rad;
+      if (canStand(px, py, r)) return { x: px, y: py };
+    }
+  }
+  return { x, y };
+}
+
+/** Puntos de aparición en anillo alrededor de la mesa de emergencia del Muelle. */
 export function spawnPoints(n) {
   const pts = [];
-  const cx = 1350;
-  const cy = 880;
-  const rx = 250;
-  const ry = 260;
+  const cx = SPAWN_CENTER.x * S;
+  const cy = SPAWN_CENTER.y * S;
+  const rx = SPAWN_CENTER.rx * S;
+  const ry = SPAWN_CENTER.ry * S;
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (i / Math.max(n, 1)) * Math.PI * 2;
-    let x = cx + Math.cos(a) * rx;
-    let y = cy + Math.sin(a) * ry;
-    // desplazar si choca con props
-    let tries = 0;
-    while (!canStand(x, y, PLAYER_RADIUS) && tries < 30) {
-      x += 18;
-      tries++;
-    }
-    pts.push({ x, y });
+    pts.push(nearestStandable(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry));
   }
   return pts;
 }
 
-// ---------------------------------------------------------------------------
-// Paredes (para dibujar y colisionar visualmente): segmentos fuera de cada piso
-// ---------------------------------------------------------------------------
-
-const SEG = 10;
-
-function outsidePoint(edge, sx, sy, sw, sh) {
-  switch (edge) {
-    case 'top':
-      return [sx + sw / 2, sy - 6];
-    case 'bottom':
-      return [sx + sw / 2, sy + sh + 6];
-    case 'left':
-      return [sx - 6, sy + sh / 2];
-    default:
-      return [sx + sw + 6, sy + sh / 2];
-  }
-}
-
-function adjacentFloor(x, y, except) {
-  for (const f of FLOORS) {
-    if (f === except) continue;
-    if (pointInRect(f, x, y)) return true;
-  }
-  return false;
-}
-
-/** Genera los rectángulos de pared (exteriores) del mapa. */
-export function buildWalls() {
-  /** @type {Rect[]} */
-  const walls = [];
-  const doorRects = DOORS;
-
-  const inDoorGap = (x, y, w, h) =>
-    doorRects.some((d) => !(x + w <= d.x || x >= d.x + d.w || y + h <= d.y || y >= d.y + d.h));
-
-  for (const room of ROOMS) {
-    const f = room.floor;
-    // 4 bordes; en salas hay pared en todo el borde salvo la puerta.
-    for (const edge of ['top', 'bottom', 'left', 'right']) {
-      const horizontal = edge === 'top' || edge === 'bottom';
-      const len = horizontal ? f.w : f.h;
-      for (let s = 0; s < len; s += SEG) {
-        const sl = Math.min(SEG, len - s);
-        let sx, sy, sw, sh;
-        if (edge === 'top') { sx = f.x + s; sy = f.y - WALL_T; sw = sl; sh = WALL_T; }
-        else if (edge === 'bottom') { sx = f.x + s; sy = f.y + f.h; sw = sl; sh = WALL_T; }
-        else if (edge === 'left') { sx = f.x - WALL_T; sy = f.y + s; sw = WALL_T; sh = sl; }
-        else { sx = f.x + f.w; sy = f.y + s; sw = WALL_T; sh = sl; }
-        if (inDoorGap(sx, sy, sw, sh)) continue;
-        walls.push({ x: sx, y: sy, w: sw, h: sh });
-      }
-    }
-  }
-
-  // Pasillos: pared exterior solo donde no hay otro piso contiguo ni una puerta abierta.
-  for (const c of CORRIDORS) {
-    const f = c.floor;
-    for (const edge of ['top', 'bottom', 'left', 'right']) {
-      const horizontal = edge === 'top' || edge === 'bottom';
-      const len = horizontal ? f.w : f.h;
-      for (let s = 0; s < len; s += SEG) {
-        const sl = Math.min(SEG, len - s);
-        let sx, sy, sw, sh;
-        if (edge === 'top') { sx = f.x + s; sy = f.y - WALL_T; sw = sl; sh = WALL_T; }
-        else if (edge === 'bottom') { sx = f.x + s; sy = f.y + f.h; sw = sl; sh = WALL_T; }
-        else if (edge === 'left') { sx = f.x - WALL_T; sy = f.y + s; sw = WALL_T; sh = sl; }
-        else { sx = f.x + f.w; sy = f.y + s; sw = WALL_T; sh = sl; }
-        const [ox, oy] = outsidePoint(edge, sx, sy, sw, sh);
-        if (adjacentFloor(ox, oy, f)) continue; // hay piso al otro lado: la pared la pone esa sala
-        walls.push({ x: sx, y: sy, w: sw, h: sh });
-      }
-    }
-  }
-
-  // Esquinas exteriores (pequeños postes)
-  for (const f of FLOORS) {
-    const corners = [
-      [f.x, f.y],
-      [f.x + f.w, f.y],
-      [f.x, f.y + f.h],
-      [f.x + f.w, f.y + f.h],
-    ];
-    for (const [cx, cy] of corners) {
-      const ox = cx + (cx === f.x ? -6 : 6);
-      const oy = cy + (cy === f.y ? -6 : 6);
-      const fx = cx + (cx === f.x ? -WALL_T : 0);
-      const fy = cy + (cy === f.y ? -WALL_T : 0);
-      if (adjacentFloor(ox, oy, f)) continue;
-      // evitar postes en el medio de una pared recta (solo esquinas exteriores)
-      const insideX = pointInRect(f, fx + WALL_T / 2, fy + WALL_T / 2);
-      if (insideX) continue;
-      walls.push({ x: fx, y: fy, w: WALL_T, h: WALL_T });
-    }
-  }
-
-  return walls;
-}
-
-/** Paredes del mapa (calculadas una vez). */
-export const WALLS = buildWalls();
+/** Compatibilidad: ya no se generan paredes rectangulares (la colisión va por rejilla). */
+export const WALLS = [];
+export const PROPS = [];

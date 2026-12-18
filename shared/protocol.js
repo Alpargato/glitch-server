@@ -1,7 +1,7 @@
 // Protocolo compartido cliente/servidor. Los mensajes son JSON con campo `t` (tipo).
 // El servidor es autoritativo para roles, respuestas, muertes, sabotajes, votos y victoria.
 
-export const PROTOCOL_VERSION = 'glitch-c2-v1';
+export const PROTOCOL_VERSION = 'glitch-c2-v2';
 
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 10;
@@ -38,11 +38,11 @@ export const LIMITS = {
   roomIdleMs: 5 * 60_000,
 };
 
-export const KILL_RANGE = 66;
-export const REPORT_RANGE = 80;
-export const USE_RANGE = 84;
-export const EMERGENCY_RANGE = 95;
-export const VENT_RANGE = 70;
+export const KILL_RANGE = 115;
+export const REPORT_RANGE = 160;
+export const USE_RANGE = 135;
+export const EMERGENCY_RANGE = 205;
+export const VENT_RANGE = 95;
 
 /** Genera código de sala de 5 caracteres sin caracteres ambiguos. */
 export function genRoomCode(rnd = Math.random) {

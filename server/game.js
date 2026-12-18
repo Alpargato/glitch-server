@@ -470,9 +470,10 @@ export class Room {
     }
     p.pos.x = cx;
     p.pos.y = cy;
-    p.pos.vx = typeof msg.vx === 'number' && Number.isFinite(msg.vx) ? clamp(msg.vx, -400, 400) : 0;
-    p.pos.vy = typeof msg.vy === 'number' && Number.isFinite(msg.vy) ? clamp(msg.vy, -400, 400) : 0;
-    p.pos.facing = msg.facing === -1 ? -1 : 1;
+    p.pos.vx = typeof msg.vx === 'number' && Number.isFinite(msg.vx) ? clamp(msg.vx, -600, 600) : 0;
+    p.pos.vy = typeof msg.vy === 'number' && Number.isFinite(msg.vy) ? clamp(msg.vy, -600, 600) : 0;
+    // facing: -1/1 (compatibilidad) o 0..7 = dirección del sprite (0 frente, 1 abajo, 2 arriba, 3 izq, 4 der, 5 arriba-izq, 6 arriba-der)
+    p.pos.facing = Number.isInteger(msg.facing) && msg.facing >= -1 && msg.facing <= 7 ? msg.facing : 1;
     const anims = ['idle', 'walk', 'kill', 'task', 'ghost'];
     p.pos.anim = anims.includes(msg.anim) ? msg.anim : 'idle';
     // relay con throttling (20 Hz por jugador)
@@ -968,7 +969,7 @@ export class Room {
         }
       } else if (s.type === 'reactor') {
         if (!inMeeting && now >= s.endsAt) {
-          this.broadcast({ t: 'ev', kind: 'reactor_boom', x: FIX_POINTS.reactorA.x + 170, y: FIX_POINTS.reactorA.y - 120 });
+          this.broadcast({ t: 'ev', kind: 'reactor_boom', x: (FIX_POINTS.reactorA.x + FIX_POINTS.reactorB.x) / 2, y: (FIX_POINTS.reactorA.y + FIX_POINTS.reactorB.y) / 2 });
           return this.endGame(ROLES.IMPOSTOR, 'reactor');
         }
         for (const k of ['holdA', 'holdB']) {

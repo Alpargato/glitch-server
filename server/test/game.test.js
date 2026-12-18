@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Room } from '../game.js';
 import { QUESTIONS } from '../questions.js';
 import { PHASES, ROLES, resolveImpostorCount, sanitizeName, sanitizeChat, genRoomCode, PROTOCOL_VERSION } from '../../shared/protocol.js';
-import { ROOM_ORDER, ROOMS, spawnPoints, canStand, terminalOfRoom, FIX_POINTS, EMERGENCY } from '../../shared/map.js';
+import { ROOM_ORDER, ROOMS, spawnPoints, canStand, terminalOfRoom, FIX_POINTS, EMERGENCY, VENTS } from '../../shared/map.js';
 
 function mulberry32(a) {
   return function () {
@@ -56,7 +56,7 @@ function taskOf(p, roomId) { return p.tasks.find((x) => x.roomId === roomId); }
 
 // ---------------------------------------------------------------- protocolo
 test('protocolo: constantes y saneado', () => {
-  assert.equal(PROTOCOL_VERSION, 'glitch-c2-v1');
+  assert.equal(PROTOCOL_VERSION, 'glitch-c2-v2');
   assert.equal(sanitizeName('  <b>Ana</b>  '), 'bAna/b');
   assert.equal(sanitizeName('A'), '');
   assert.equal(sanitizeName('x'.repeat(30)).length, 14);
@@ -93,6 +93,15 @@ test('banco de preguntas: 6 salas, formato correcto y explicaciones', () => {
     }
   }
   assert.ok(ROOMS.length === 6);
+  assert.equal(ids.size, 100, 'el banco CP2 contiene 100 preguntas');
+});
+
+test('tareas: no se repite la pregunta de una sala entre jugadores de la misma partida', () => {
+  const s = setup(10, { seed: 20261218 });
+  for (const room of ROOM_ORDER) {
+    const ids = s.players.map((p) => p.tasks.find((t) => t.roomId === room)?.qid);
+    assert.equal(new Set(ids).size, ids.length, `preguntas únicas en ${room}`);
+  }
 });
 
 // ---------------------------------------------------------------- mapa
@@ -105,14 +114,16 @@ test('mapa: spawns y terminales son alcanzables', () => {
     assert.ok(term, `terminal de ${r.id}`);
     // alguna posición junto a la terminal debe ser accesible
     let ok = false;
-    for (let a = 0; a < Math.PI * 2 && !ok; a += Math.PI / 12) {
-      const x = term.x + Math.cos(a) * 50;
-      const y = term.y + Math.sin(a) * 50;
-      if (canStand(x, y, 13)) ok = true;
+    for (const rad of [0, 30, 60, 90, 120]) {
+      for (let a = 0; a < Math.PI * 2 && !ok; a += Math.PI / 12) {
+        const x = term.x + Math.cos(a) * rad;
+        const y = term.y + Math.sin(a) * rad;
+        if (canStand(x, y, 13)) ok = true;
+      }
     }
     assert.ok(ok, `alrededor de la terminal ${term.id} es accesible`);
   }
-  assert.ok(canStand(EMERGENCY.x, EMERGENCY.y + 70, 13), 'junto al botón de emergencia');
+  assert.ok(canStand(EMERGENCY.x, EMERGENCY.y + 175, 13), 'junto al botón de emergencia');
 });
 
 // ---------------------------------------------------------------- lobby
@@ -364,7 +375,7 @@ test('movimiento: el servidor rechaza posiciones fuera del piso', () => {
 test('respiraderos: solo el impostor se teletransporta', () => {
   const s = setup(5);
   const imp = s.imp;
-  const vent = { id: 'v-css', x: 320, y: 800 };
+  const vent = VENTS.find((v) => v.id === 'v-css');
   place(imp, vent.x + 20, vent.y);
   s.room.handle(imp.id, { t: 'interact', kind: 'vent', ventId: 'v-css' });
   const evs = (s.outbox.get(imp.id) || []).filter((m) => m.t === 'ev').map((m) => m.kind);

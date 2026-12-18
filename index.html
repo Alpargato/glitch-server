@@ -2,6 +2,13 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Si se abre como /carpeta (sin barra final), añadirla para que las rutas relativas funcionen.
+      (function () {
+        var p = location.pathname;
+        if (p.length > 1 && !p.endsWith('/') && !/\.[a-z0-9]+$/i.test(p)) location.replace(p + '/' + location.search + location.hash);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#05060f" />
     <title>Glitch a Bordo: Protocolo C2</title>
